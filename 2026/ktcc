@@ -1,0 +1,5 @@
+#!/bin/bash
+
+SOURCE="${1%.kt}"
+TARGET="$SOURCE.jar"
+kotlinc $SOURCE.kt -include-runtime -d $TARGET && java -jar $TARGET
