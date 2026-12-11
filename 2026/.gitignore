@@ -1,2 +1,5 @@
 *.jar
-META-INF/
+META-INF/build/
+.gradle/
+.kotlin/
+.ktcc/

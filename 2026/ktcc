@@ -1,5 +1,23 @@
 #!/bin/bash
+# Usage: ./ktcc 01.kt < 01.txt
+# Compiles only when the .kt is newer than its cached build, then runs it.
+set -e
 
 SOURCE="${1%.kt}"
-TARGET="$SOURCE.jar"
-kotlinc $SOURCE.kt -include-runtime -d $TARGET && java -jar $TARGET
+OUT=".ktcc/$SOURCE"
+STDLIB="$(dirname "$(readlink -f "$(command -v kotlinc)")")/../lib/kotlin-stdlib.jar"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/ktcc"
+mkdir -p "$CACHE"
+
+if [[ ! -f "$OUT/.stamp" || "$SOURCE.kt" -nt "$OUT/.stamp" ]]; then
+    rm -rf "$OUT"
+    # AppCDS archive (auto-created on first run) + C1-only JIT: roughly halves kotlinc startup.
+    JAVA_OPTS="-XX:+AutoCreateSharedArchive -XX:SharedArchiveFile=$CACHE/kotlinc.jsa -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Xlog:disable -Xlog:all=error:stderr" \
+        kotlinc "$SOURCE.kt" -d "$OUT"
+    touch "$OUT/.stamp"
+fi
+
+# Main class for "01.kt" is "_01Kt", for "hello_world.kt" is "Hello_worldKt".
+NAME="$(basename "$SOURCE")"
+[[ "$NAME" =~ ^[0-9] ]] && MAIN="_${NAME}Kt" || MAIN="${NAME^}Kt"
+exec java -cp "$OUT:$STDLIB" "$MAIN"
